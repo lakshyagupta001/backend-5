@@ -27,3 +27,18 @@ export const loginSchema = z.object({
         password: z.string({ required_error: 'password is required' }).min(1, 'password is required'),
     }),
 });
+
+export const verifyOTPSchema = z.object({
+    body: z.object({
+        email: emailSchema,
+        otp: z
+            .string({ required_error: 'otp is required' })
+            .regex(/^\d{6}$/, 'otp must be a 6-digit number'),
+    }),
+});
+
+export const resendOTPSchema = z.object({
+    body: z.object({
+        email: emailSchema,
+    }),
+});

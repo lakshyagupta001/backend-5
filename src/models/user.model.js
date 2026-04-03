@@ -25,6 +25,11 @@ const userSchema = new mongoose.Schema(
             required: true,
             select: false,
         },
+        // Email verification status - false until OTP verified
+        isVerified: {
+            type: Boolean,
+            default: false,
+        },
     },
     { timestamps: true }
 );

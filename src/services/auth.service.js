@@ -1,15 +1,18 @@
 import crypto from "crypto";
-import User from "../models/user.model.js";
-import Session from "../models/session.model.js";
 import otpService from "./otp.service.js";
 import emailService from "./email.service.js";
 import AppError from "../utils/appError.js";
 import { accessToken, refreshToken, verifyRefreshToken, hashToken } from "../utils/auth.js";
 import {
+    createAuthUserDAO,
+    createSessionDAO,
+    findAuthUserByEmailDAO,
+    findAuthUserByEmailWithPasswordDAO,
     findSessionByHashDAO,
     revokeSessionDAO,
     revokeAllSessionsDAO,
-} from "../daos/user.dao.js";
+    verifyUserEmailDAO,
+} from "../daos/auth.dao.js";
 
 const hashPassword = (password, salt) => {
     return crypto
@@ -25,7 +28,7 @@ const createSessionAndTokens = async (userId, reqMeta) => {
     const rawRefreshToken = refreshToken(userId);
     const hashedRefreshToken = hashToken(rawRefreshToken);
 
-    const session = await Session.create({
+    const session = await createSessionDAO({
         userId,
         refreshToken: hashedRefreshToken,
         userAgent: reqMeta.userAgent || "unknown",
@@ -41,7 +44,7 @@ const createSessionAndTokens = async (userId, reqMeta) => {
 
 export const signupService = async ({ name, email, password }) => {
     const normalizedEmail = email.toLowerCase();
-    const existingUser = await User.findOne({ email: normalizedEmail });
+    const existingUser = await findAuthUserByEmailDAO(normalizedEmail);
 
     if (existingUser) {
         if (!existingUser.isVerified) {
@@ -65,7 +68,7 @@ export const signupService = async ({ name, email, password }) => {
     const salt = crypto.randomBytes(16).toString("hex");
     const hashedPassword = hashPassword(password, salt);
 
-    const user = await User.create({
+    const user = await createAuthUserDAO({
         name,
         email: normalizedEmail,
         password: hashedPassword,
@@ -87,7 +90,7 @@ export const signupService = async ({ name, email, password }) => {
 };
 
 export const verifyOTPService = async ({ email, otp }) => {
-    const user = await User.findOne({ email: email.toLowerCase() });
+    const user = await findAuthUserByEmailDAO(email.toLowerCase());
 
     if (!user) {
         throw new AppError("User not found", 404);
@@ -100,8 +103,7 @@ export const verifyOTPService = async ({ email, otp }) => {
     await otpService.validateOTP(user._id, otp);
 
     // Verification is the only point where the account becomes active for login.
-    user.isVerified = true;
-    await user.save();
+    await verifyUserEmailDAO(user);
     await otpService.deleteOTP(user._id);
 
     emailService.sendWelcomeEmail(user.email, user.name).catch(console.error);
@@ -117,7 +119,7 @@ export const verifyOTPService = async ({ email, otp }) => {
 };
 
 export const resendOTPService = async ({ email }) => {
-    const user = await User.findOne({ email: email.toLowerCase() });
+    const user = await findAuthUserByEmailDAO(email.toLowerCase());
 
     if (!user) {
         throw new AppError("User not found", 404);
@@ -140,7 +142,7 @@ export const resendOTPService = async ({ email }) => {
 };
 
 export const loginService = async ({ email, password }, reqMeta) => {
-    const user = await User.findOne({ email: email.toLowerCase() }).select("+password +salt");
+    const user = await findAuthUserByEmailWithPasswordDAO(email.toLowerCase());
 
     if (!user) {
         throw new AppError("Invalid email or password", 401);

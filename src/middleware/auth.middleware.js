@@ -1,4 +1,5 @@
-import { findUserByIdDAO, findSessionByIdDAO } from '../daos/user.dao.js';
+import { findUserByIdDAO } from '../daos/user.dao.js';
+import { findSessionByIdDAO } from '../daos/auth.dao.js';
 import AppError from '../utils/appError.js';
 import { verifyAccessToken } from '../utils/auth.js';
 
